@@ -1,0 +1,12 @@
+{
+  "title": "Recording money in software",
+  "summary": "How a monetary amount should be stored: the five representations and what each costs, what five payment platforms and eight accounting systems actually do, what five databases silently do to your column, and why there is no industry convention.",
+  "snapshot": "2026-12-14",
+  "reviewed": "2026-12-14",
+  "companions": {
+    "money-representations.html": "Type an amount and watch each representation try to hold it, add it, divide it and round-trip it. Every figure computed in the browser. Best alongside note 02.",
+    "int64-headroom.html": "Signed 64-bit limits at four decimal scales: enter an amount and see whether it fits exactly. Best alongside note 01.",
+    "payment-amounts.html": "Stripe charge, payout and unit-price encodings side by side with the increments each permits. Best alongside note 04.",
+    "the-odd-cent.html": "Split an amount that will not divide evenly and watch each allocation method place the remainder. Best alongside note 06."
+  }
+}

@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The odd cent · Recording Money</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #f1f5fa;
+    --sheet: #fff;
+    --ink: #162544;
+    --muted: #475974;
+    --rule: #c5d2e2;
+    --a: #294dc4;
+    --b: #a13475;
+    --c: #007264;
+    --ghost: #dce5f1;
+    --mark: #ffdf7a;
+    --display: "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
+    --data: Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #10192a;
+      --sheet: #1a2840;
+      --ink: #f0f6ff;
+      --muted: #bccbe2;
+      --rule: #45597a;
+      --a: #9fbcff;
+      --b: #ffa9d0;
+      --c: #65dfc4;
+      --ghost: #354763;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 1rem/1.5 system-ui, sans-serif;
+  }
+  main { width: min(94%, 58rem); margin: 0 auto; padding: 2rem 0 4rem; }
+  a { color: var(--a); text-underline-offset: .2em; }
+  a:hover { text-decoration-thickness: 2px; }
+  a:focus-visible, input:focus-visible, button:focus-visible, label:has(:focus-visible) {
+    outline: 3px solid var(--a);
+    outline-offset: 3px;
+  }
+  h1, h2 { margin: 0; font: 800 1.55rem/1.12 var(--display); letter-spacing: -.035em; }
+  h1 { margin: 1.2rem 0 .55rem; font-size: clamp(2.8rem, 7vw, 4.4rem); letter-spacing: -.06em; }
+  p { margin: .55rem 0; }
+  nav, th, button, label, legend { font-weight: 650; }
+  header p, #comparison > p { max-width: 67ch; color: var(--muted); }
+  .sheet {
+    margin: 1.6rem 0 2.8rem;
+    padding: clamp(.8rem, 3vw, 2rem);
+    background: var(--sheet);
+    border-radius: 1.1rem;
+    box-shadow: 0 .4rem 2rem #14264d0a;
+  }
+  .line, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem 1.3rem; justify-content: space-between; }
+  .line { padding-bottom: 1.15rem; border-bottom: 1px solid var(--rule); }
+  .line label, .line dt, .diagram figcaption { font-size: .9rem; color: var(--muted); font-weight: 550; }
+  dl, dd, figure { margin: 0; }
+  dl { flex: 1; display: flex; justify-content: space-evenly; gap: .6rem; }
+  dd, #amount { height: 2.85rem; font: 650 clamp(1.15rem, 3.4vw, 1.75rem)/2.85rem var(--data); letter-spacing: -.04em; }
+  .stepper { display: flex; align-items: center; border: 1px solid var(--rule); border-radius: .55rem; }
+  button, #amount { color: var(--ink); background: transparent; padding: 0; border: 0; }
+  #amount { width: 8ch; text-align: center; }
+  button { cursor: pointer; }
+  .stepper button { color: var(--a); width: 2.8rem; height: 2.85rem; font: 500 1.6rem var(--display); border-radius: .48rem; }
+  .stepper button:hover, fieldset label:hover { background: var(--paper); }
+  button:disabled { opacity: .35; cursor: default; }
+  #error { color: var(--b); }
+  .amount-label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  .diagram { margin: 1.35rem auto; }
+  .diagram figcaption { text-align: center; }
+  .parts {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr auto 1.65fr;
+    margin: .75rem auto;
+    max-width: 44rem;
+    align-items: center;
+    text-align: center;
+  }
+  .parts > span { font: 400 clamp(1.1rem, 4vw, 2rem) var(--data); color: var(--muted); }
+  .parts b { display: block; font: 650 clamp(.8rem, 2vw, 1.05rem) var(--data); }
+  .coins { display: flex; gap: .22rem; justify-content: center; margin-bottom: .5rem; }
+  svg { width: clamp(2.6rem, 9vw, 4.6rem); height: auto; }
+  svg path { stroke: var(--sheet); stroke-width: 2.2; }
+  .controls { border-block: 1px solid var(--rule); padding-block: .95rem; margin-top: 1rem; }
+  fieldset { border: none; margin: 0; padding: 0; display: flex; gap: .3rem; flex-wrap: wrap; }
+  legend { float: left; padding: 0 1rem 0 0; line-height: 2.75rem; }
+  fieldset label {
+    position: relative;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: .4rem .7rem;
+    border-radius: .55rem;
+    border: 1px solid var(--rule);
+  }
+  fieldset input { position: absolute; opacity: 0; }
+  fieldset label:has(:checked) { color: var(--sheet); background: var(--a); border-color: var(--a); }
+  #reset { min-height: 1.65rem; text-decoration: underline; text-underline-offset: .2em; color: var(--a); font-size: .95rem; }
+  #summary { margin: .95rem 0; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: .7rem .4rem; vertical-align: top; }
+  th:first-child, td:first-child { padding-left: 0; }
+  th:last-child, td:last-child { padding-right: 0; }
+  thead { color: var(--muted); font-size: .92rem; }
+  tr { border-bottom: 1px solid var(--rule); }
+  .book th, .book td { text-align: right; }
+  .book th:first-child { text-align: left; }
+  .book td { font: 1.04rem/1.5 var(--data); }
+  tfoot tr { border-top: 3px double var(--ink); border-bottom: 0; }
+  tfoot td, .book td:last-child { font-weight: 700; }
+  mark { background: var(--mark); color: #162544; padding: .14rem .25rem; border-radius: .2rem; }
+  #check { color: var(--c); font: 650 .95rem/1.55 var(--data); text-align: right; }
+  #comparison { scroll-margin-top: 1rem; }
+  #comparison table { font-size: .95rem; margin: 1.1rem 0; }
+  #comparison td, #comparison th { padding-right: 1.2rem; }
+  #comparison td:last-child, #comparison th:last-child { padding-right: 0; }
+  #comparison td { width: 27%; }
+  #comparison strong { display: block; color: var(--c); }
+  #comparison strong[data-exact="false"] { color: var(--b); }
+  .fine { font-size: .92rem; }
+  @media (max-width: 45rem) {
+    main { padding-top: 1rem; }
+    .line { justify-content: center; gap: 1rem; }
+    .line > div { text-align: center; }
+    dl { min-width: 100%; justify-content: space-around; }
+    dl > div { text-align: center; }
+    .controls { justify-content: center; gap: .25rem .75rem; }
+    legend { float: none; padding: 0; }
+    fieldset { min-width: 0; }
+    .amount-label { padding-inline: .3rem; }
+    .book td, .book th { font-size: clamp(.8rem, 3.4vw, 1rem); padding-inline: .12rem; }
+    .book thead th { max-width: 5.5rem; vertical-align: bottom; }
+    #comparison thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    #comparison tr { padding: .95rem 0; display: block; }
+    #comparison th, #comparison td { display: block; padding: .18rem 0; width: auto; }
+    #comparison tbody th { font-size: 1.08rem; }
+    #comparison td::before { content: attr(data-heading) " · "; color: var(--muted); font-weight: 600; }
+    #comparison strong { display: inline; }
+  }
+  @media (max-width: 24rem) {
+    main { width: 96%; }
+    .sheet { padding-inline: .5rem; }
+    .book td, .book th { font-size: .76rem; }
+    .book th:first-child { overflow-wrap: anywhere; }
+    .parts b { font-size: .72rem; }
+  }
+  @media (forced-colors: active) {
+    fieldset label:has(:checked) { border: 3px solid Highlight; }
+    svg path { stroke: CanvasText; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <nav><a href="./">← Recording Money</a></nav>
+  <header>
+    <h1>The odd cent</h1>
+    <p>Split a total into three equal shares. Round each one down to whole cents, then decide where the leftover cents go.</p>
+  </header>
+  <section class="sheet" aria-label="Three-way split">
+    <noscript>
+      <p>For a total of 100.00, divide 10,000 cents by three. Each share is 3,333⅓ cents. Rounding down gives 3 × 33.33 = 99.99, leaving 0.01.</p>
+      <p>All the fractional parts tie. Give the extra cent to A first and the postings are 33.34 + 33.33 + 33.33 = 100.00. A separate 0.01 posting to a rounding account also balances the three original shares.</p>
+    </noscript>
+    <div id="work" hidden>
+      <div class="line">
+        <div>
+          <div class="amount-label"><label for="amount">Total to split</label><button id="reset" type="button">Reset</button></div>
+          <div class="stepper">
+            <button id="less" type="button" aria-label="Subtract one cent">−</button>
+            <input id="amount" type="text" inputmode="decimal" autocomplete="off" value="100.00" aria-describedby="error" spellcheck="false">
+            <button id="more" type="button" aria-label="Add one cent">+</button>
+          </div>
+        </div>
+        <dl>
+          <div><dt>Exact share in cents</dt><dd id="exact"></dd></div>
+          <div><dt>Rounded down</dt><dd id="base"></dd></div>
+        </dl>
+      </div>
+      <p role="alert" id="error" hidden>Enter a total from 0 to 9999.99 with up to two decimal places. Use a decimal point and omit commas.</p>
+      <div id="calculation">
+        <figure class="diagram">
+          <figcaption>Fraction left from each share · One circle is one cent</figcaption>
+          <div class="parts" aria-hidden="true">
+            <div><div class="coins"></div><b></b></div>
+            <span>+</span>
+            <div><div class="coins"></div><b></b></div>
+            <span>+</span>
+            <div><div class="coins"></div><b></b></div>
+            <span>=</span>
+            <div><div class="coins"></div><b></b></div>
+          </div>
+        </figure>
+        <div class="controls">
+          <fieldset>
+            <legend>First recipient</legend>
+            <label><input type="radio" name="start" value="0" checked>A</label>
+            <label><input type="radio" name="start" value="1">B</label>
+            <label><input type="radio" name="start" value="2">C</label>
+            <label><input type="radio" name="start" value="account">Rounding account</label>
+          </fieldset>
+
+        </div>
+        <p id="summary" role="status"></p>
+        <table class="book" aria-label="Postings in major units">
+          <thead><tr><th scope="col">Share</th><th scope="col">Rounded down</th><th scope="col">Extra</th><th scope="col">Posted</th></tr></thead>
+          <tbody id="lines"></tbody>
+          <tfoot id="totals"></tfoot>
+        </table>
+        <p id="check"></p>
+      </div>
+    </div>
+  </section>
+  <section id="comparison">
+    <h2>Can the exact share be stored?</h2>
+    <p id="question">Before allocating cents, ask whether the unrounded share fits. The balance checks below are design choices for the final postings.</p>
+    <table aria-label="Five representations compared">
+      <thead><tr><th scope="col">Representation</th><th scope="col">Scale</th><th scope="col">Exact share</th><th scope="col">Balance check</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">Binary float</th>
+          <td data-heading="Scale">Binary exponent in the value</td>
+          <td data-heading="Exact share"><strong></strong>Binary64 needs a power-of-two denominator after reduction.</td>
+          <td data-heading="Balance check">Keep exact cents at input and check their integer sum.</td>
+        </tr>
+        <tr>
+          <th scope="row">Scaled integer</th>
+          <td data-heading="Scale">One cent per tick, set in the schema</td>
+          <td data-heading="Exact share"><strong></strong>Each share must be a whole number of cents.</td>
+          <td data-heading="Balance check">Sum integer postings in SQLite within the signed 64-bit range.</td>
+        </tr>
+        <tr>
+          <th scope="row">Fixed-width decimal</th>
+          <td data-heading="Scale">Within the value in .NET <code>Decimal</code></td>
+          <td data-heading="Exact share"><strong></strong>The decimal must terminate and fit the coefficient and scale.</td>
+          <td data-heading="Balance check">Sum the posted decimals in the application.</td>
+        </tr>
+        <tr>
+          <th scope="row">Arbitrary-precision decimal</th>
+          <td data-heading="Scale">Alongside the coefficient in Java <code>BigDecimal</code></td>
+          <td data-heading="Exact share"><strong></strong>Exact division throws if the decimal repeats.</td>
+          <td data-heading="Balance check">Compare the sum with the original by numeric value using <code>compareTo</code>.</td>
+        </tr>
+        <tr>
+          <th scope="row">Rational</th>
+          <td data-heading="Scale">Denominator in the fraction</td>
+          <td data-heading="Exact share"><strong></strong>An unbounded pair can hold the reduced fraction.</td>
+          <td data-heading="Balance check">Check the allocated cents after converting the shares to postings.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="fine">The example uses 100 cents per unit. Compare the share before rounding with the posted amounts. <a href="money-representations.html">Explore the representations</a>.</p>
+  </section>
+</main>
+<script>
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const amount = byId('amount');
+  const parties = ['A', 'B', 'C'];
+  const colours = ['a', 'b', 'c'];
+  const diagram = document.querySelectorAll('.parts > div');
+  const tests = document.querySelectorAll('#comparison strong');
+  const question = byId('question');
+  const introduction = question.textContent;
+  const limit = 999999;
+  const step = 100;
+  const count = parties.length;
+  const thirds = ['', '⅓', '⅔'];
+
+  // Keep every calculation in whole cents within the input range.
+  function parseTotal() {
+    const match = /^(?=\d|\.\d)(\d{0,4})(?:\.(\d{0,2}))?$/.exec(amount.value.trim());
+    if (!match) return null;
+    return Number(match[1]) * step + Number((match[2] || '').padEnd(2, '0'));
+  }
+
+  function money(cents) {
+    return Math.floor(cents / step) + '.' + String(cents % step).padStart(2, '0');
+  }
+
+  function gcd(a, b) {
+    while (b) [a, b] = [b, a % b];
+    return a;
+  }
+
+  function compare(total) {
+    const divisor = gcd(total, step * count);
+    const numerator = total / divisor;
+    const denominator = step * count / divisor;
+    const fraction = denominator === 1 ? String(numerator) : numerator + '/' + denominator;
+    question.textContent = 'Each unrounded share is ' + fraction + ' in major units. The balance checks below are design choices for the final postings.';
+    // In this range a terminating share fits both decimal examples, and a
+    // dyadic share fits binary64. Test the reduced denominator for each base.
+    let rest = denominator;
+    while (rest % 2 === 0) rest /= 2;
+    const binary = rest === 1;
+    while (rest % 5 === 0) rest /= 5;
+    const decimal = rest === 1;
+    const fits = [binary, total % count === 0, decimal, decimal, denominator !== 0];
+    tests.forEach((cell, i) => {
+      cell.dataset.exact = String(fits[i]);
+      cell.textContent = fits[i] ? 'Yes. ' : 'No. ';
+    });
+  }
+
+  // Sector j in the kth whole coin comes from party (j - k) modulo three.
+  function coin(paint) {
+    const path = 'M0 0 L0 -30 A30 30 0 0 1 ' + (15 * Math.sqrt(3)) + ' 15 Z';
+    const sectors = parties.map((_, j) =>
+      '<path fill="var(--' + paint(j) + ')" transform="rotate(' + j * 120 + ')" d="' + path + '"/>'
+    );
+    return '<svg viewBox="-31 -31 62 62" aria-hidden="true">' + sectors.join('') + '</svg>';
+  }
+
+  function showParts(left) {
+    const fraction = thirds[left] || '0';
+    diagram.forEach((part, i) => {
+      const isTotal = i === count;
+      part.querySelector('b').textContent = isTotal ? left + (left === 1 ? ' cent' : ' cents') : parties[i] + ' ' + fraction + '¢';
+      part.querySelector('.coins').innerHTML = isTotal
+        ? Array.from({length: left || 1}, (_, k) => coin(j => left ? colours[(j - k + count) % count] : 'ghost')).join('')
+        : coin(j => (j - i + count) % count < left ? colours[i] : 'ghost');
+    });
+  }
+
+  function row(label, base, extra, highlight) {
+    const adjustment = extra ? '+' + money(extra) : money(0);
+    const emphasis = highlight && extra ? '<mark>' + adjustment + '</mark>' : adjustment;
+    return '<tr><th scope="row">' + label + '</th><td>' + money(base) + '</td><td>' +
+      emphasis + '</td><td>' + money(base + extra) + '</td></tr>';
+  }
+
+  function render() {
+    const total = parseTotal();
+    const invalid = total === null;
+    byId('less').disabled = invalid || total === 0;
+    byId('more').disabled = invalid || total === limit;
+    amount.setAttribute('aria-invalid', String(invalid));
+    byId('error').hidden = !invalid;
+    byId('calculation').hidden = invalid;
+    if (invalid) {
+      byId('exact').textContent = byId('base').textContent = '—';
+      question.textContent = introduction;
+      tests.forEach(cell => { cell.textContent = ''; });
+      return;
+    }
+
+    const base = Math.floor(total / count);
+    const left = total % count;
+    byId('exact').textContent = (base || !left ? base.toLocaleString('en-US') : '') + thirds[left] + '¢';
+    byId('base').textContent = money(base);
+    showParts(left);
+
+    const choice = document.querySelector('input[name="start"]:checked').value;
+    const separate = choice === 'account';
+    const winners = separate ? [] : Array.from({length: left}, (_, k) => (Number(choice) + k) % count);
+    const entries = parties.map((name, i) => [name, base, Number(winners.includes(i))]);
+    if (separate && left) entries.push(['Account', 0, left]);
+    const rounded = entries.reduce((sum, entry) => sum + entry[1], 0);
+    const extras = entries.reduce((sum, entry) => sum + entry[2], 0);
+    const posted = rounded + extras;
+    byId('lines').innerHTML = entries.map(entry => row(...entry, true)).join('');
+    byId('totals').innerHTML = row('Total', rounded, extras, false);
+    byId('check').textContent = money(total) + ' − ' + money(posted) + ' = ' + money(total - posted);
+
+    let text = 'The total divides evenly. No tie-break is needed.';
+    if (left) {
+      text = 'Each share leaves ' + thirds[left] + '¢. ';
+      if (separate) {
+        text += 'Post ' + money(left) + ' to the rounding account and keep all three shares equal.';
+      } else {
+        const recipients = winners.map(i => parties[i]).join(' and ');
+        const order = parties.map((_, k) => parties[(Number(choice) + k) % count]).join(' → ');
+        text += 'All three tie. In the order ' + order + ', ' + recipients + (left === 1 ? ' gets the extra cent.' : ' get one cent each.');
+      }
+    }
+    byId('summary').textContent = text;
+    compare(total);
+  }
+
+  function adjust(delta) {
+    const current = parseTotal();
+    if (current === null) return;
+    amount.value = money(Math.max(0, Math.min(limit, current + delta)));
+    render();
+  }
+
+  amount.addEventListener('input', render);
+  amount.addEventListener('blur', () => adjust(0));
+  byId('less').addEventListener('click', () => adjust(-1));
+  byId('more').addEventListener('click', () => adjust(1));
+  document.querySelectorAll('input[name="start"]').forEach(input => input.addEventListener('change', render));
+  byId('reset').addEventListener('click', () => {
+    amount.value = amount.defaultValue;
+    document.querySelector('input[name="start"]').checked = true;
+    render();
+  });
+  render();
+  byId('work').hidden = false;
+</script>
+</body>
+</html>

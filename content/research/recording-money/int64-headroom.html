@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How much fits in 64 bits? · Recording Money</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: #f4f8fc;
+      --ink: #142843;
+      --muted: #486078;
+      --plot: #214bc1;
+      --pass: #006954;
+      --warn: #a34114;
+      --mono: Menlo, Consolas, "Liberation Mono", monospace;
+      --line: color-mix(in srgb, var(--muted) 26%, transparent);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #101d2e;
+        --ink: #eef5ff;
+        --muted: #b3c8dc;
+        --plot: #93b3ff;
+        --pass: #71ddc5;
+        --warn: #ffb791;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+    main { width: min(66rem, 92%); margin: clamp(1.25rem, 5vw, 4rem) auto; }
+    a, button { color: var(--plot); text-underline-offset: .22em; }
+    a { font-weight: 600; }
+    :focus-visible { outline: 3px solid var(--plot); outline-offset: 4px; }
+    h1 { margin: .65em 0 .2em; font: 750 clamp(2rem, 5vw, 3.6rem)/1.1 "Avenir Next", system-ui, sans-serif; letter-spacing: -.045em; }
+    p { max-width: 67ch; margin: .6em 0; }
+    .lead { font-size: clamp(1rem, 2vw, 1.15rem); }
+    .controls { margin: 1.8rem 0; padding: 1rem 0; border-block: 1px solid var(--line); }
+    .controls > div { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.1rem; }
+    label { font-weight: 650; }
+    input { color: var(--ink); background: transparent; font: 1rem var(--mono); border: 1px solid var(--muted); border-radius: .3rem; width: min(17rem, 100%); padding: .65rem; }
+    button { cursor: pointer; border: 0; background: none; font: 600 .95rem system-ui, sans-serif; text-decoration: underline; padding: .55rem 0; }
+    button:hover, a:hover { color: var(--ink); }
+    #error { color: var(--warn); }
+    #error:empty { display: none; }
+    figure { margin: 0; }
+    .row { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 17rem; align-items: center; gap: 0 1.5rem; }
+    .head { font-size: .86rem; color: var(--muted); font-weight: 600; margin-bottom: 1rem; }
+    .head span:last-child, .value { text-align: right; }
+    .entry { min-height: 5.1rem; }
+    .places { font: 600 1.75rem var(--mono); text-align: right; padding-right: 1.5rem; }
+    .value { font: clamp(.91rem, 1.6vw, 1.05rem) var(--mono); }
+    .fraction { color: var(--plot); font-weight: bold; }
+    .result { display: block; font: 600 .87rem/1.5 system-ui, sans-serif; color: var(--warn); min-height: 1.5em; margin-top: .3rem; }
+    .fits { color: var(--pass); }
+    .track {
+      align-self: stretch;
+      display: flex;
+      align-items: center;
+      background: linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / calc(100% / 18) 100%;
+      box-shadow: 1px 0 var(--line);
+    }
+    .bar {
+      height: 1.15rem;
+      width: var(--width);
+      background: var(--plot);
+      border-radius: 0 .17rem .17rem 0;
+    }
+    .ticks { position: relative; height: 1.6rem; font: .82rem var(--mono); color: var(--muted); }
+    .ticks span { position: absolute; transform: translateX(-50%); bottom: .4rem; }
+    figcaption, .formula { color: var(--muted); font-size: .94rem; }
+    figcaption { margin-top: 1rem; }
+    .formula { margin-top: 1.25rem; }
+    code { font: 1em var(--mono); color: var(--ink); }
+    table { margin: 2rem 0; text-align: right; border-collapse: collapse; }
+    th, td { padding: .6rem .4rem; border-bottom: 1px solid var(--line); }
+    td { font: clamp(.8rem, 3.7vw, 1rem) var(--mono); }
+    @media (max-width: 51rem) {
+      main { max-width: 39rem; }
+      .controls > div { column-gap: 1rem; }
+      label, input { width: 100%; }
+      .row { grid-template-columns: 1fr auto; gap: .65rem; }
+      .head span:nth-child(2) { display: none; }
+      .axis { display: block; margin: 0 1rem; }
+      .ticks { font-size: .73rem; }
+      .entry { min-height: auto; margin: .6rem 0 1.25rem; }
+      .places { padding: 0; text-align: left; font-size: 1.35rem; }
+      .track { grid-area: 2 / 1 / 3 / -1; height: 1.7rem; margin-inline: 1rem; }
+      .value { font-size: clamp(.78rem, 3.55vw, 1rem); }
+      .result { margin-top: .15rem; }
+    }
+    @media print {
+      .bar { print-color-adjust: exact; }
+      .controls button { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="./">← Recording Money</a>
+    <h1>How much fits in 64 bits?</h1>
+    <p class="lead">Store an amount as a signed integer. Each extra decimal place moves the point one digit to the left and cuts the largest positive amount by a factor of ten.</p>
+
+    <noscript>
+      <table>
+        <thead><tr><th scope="col">Places</th><th scope="col">Maximum in major units</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">2</th><td>92,233,720,368,547,758.07</td></tr>
+          <tr><th scope="row">4</th><td>922,337,203,685,477.5807</td></tr>
+          <tr><th scope="row">8</th><td>92,233,720,368.54775807</td></tr>
+          <tr><th scope="row">18</th><td>9.223372036854775807</td></tr>
+        </tbody>
+      </table>
+    </noscript>
+
+    <div id="interactive" hidden>
+      <div class="controls">
+        <div>
+          <label for="amount">Test an amount in major units</label>
+          <input id="amount" inputmode="decimal" autocomplete="off" aria-describedby="error">
+          <button type="button" id="fine">0.001</button>
+          <button type="button" id="whole"></button>
+          <button type="button" id="limit">18-place limit</button>
+        </div>
+        <p id="error" role="alert"></p>
+      </div>
+
+      <figure aria-label="Maximum positive amounts by decimal places">
+        <div class="row head"><span>Decimal places</span><span>Major units · log scale</span><span>Exact maximum</span></div>
+        <div class="row axis" aria-hidden="true"><div></div><div class="ticks"></div></div>
+        <div id="rows" aria-live="polite" aria-atomic="true"></div>
+        <figcaption>Bars start at one major unit. Each grid interval multiplies the amount by ten. The digits after the decimal point appear in blue.</figcaption>
+      </figure>
+    </div>
+
+    <p class="formula">For <var>s</var> decimal places, the largest positive amount is <code>(2⁶³ − 1) / 10ˢ</code>. Check intermediate totals as well as individual postings.</p>
+  </main>
+  <template id="row">
+    <div class="row entry">
+      <div class="places"></div>
+      <div class="track" aria-hidden="true"><div class="bar"></div></div>
+      <div class="value"><span class="whole"></span><span class="fraction"></span><span class="result"></span></div>
+    </div>
+  </template>
+  <script>
+    const max = (1n << 63n) - 1n;
+    const factor = places => 10n ** BigInt(places);
+    const scales = [2, 4, 8, 18];
+    const input = document.querySelector('#amount');
+    const error = document.querySelector('#error');
+    const ticks = document.querySelector('.ticks');
+    const lastTick = 18;
+
+    for (let power = 0; power <= lastTick; power += 3) {
+      const label = document.createElement('span');
+      label.style.left = 100 * power / lastTick + '%';
+      label.textContent = power ? '10' : '1';
+      if (power) label.appendChild(document.createElement('sup')).textContent = power;
+      ticks.append(label);
+    }
+
+    const rows = scales.map(places => {
+      const step = factor(places);
+      const whole = max / step;
+      const fraction = '.' + (max % step).toString().padStart(places, '0');
+      const row = document.querySelector('#row').content.firstElementChild.cloneNode(true);
+      row.querySelector('.places').textContent = places;
+      row.querySelector('.whole').textContent = whole.toLocaleString('en-US');
+      row.querySelector('.fraction').textContent = fraction;
+      // Only the lengths on the logarithmic axis need floating point.
+      const length = (Math.log10(Number(max)) - places) / lastTick;
+      row.style.setProperty('--width', length * 100 + '%');
+      document.querySelector('#rows').append(row);
+      return { step, limit: whole + fraction, result: row.querySelector('.result') };
+    });
+
+    function compare() {
+      const text = input.value.trim();
+      const tooLong = text.length > 128;
+      const valid = !tooLong && /^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/.test(text);
+      const invalid = text !== '' && !valid;
+      error.textContent = tooLong ? 'Use at most 128 characters.' : invalid ? 'Enter zero or a positive amount. Use a point for decimals.' : '';
+      input.setAttribute('aria-invalid', String(invalid));
+      const [whole, fraction = ''] = valid ? text.replaceAll(',', '').split('.') : ['0'];
+      const numerator = BigInt(whole + fraction);
+      const denominator = factor(fraction.length);
+      for (const { step, result } of rows) {
+        const scaled = numerator * step;
+        const overflow = scaled > max * denominator;
+        const exact = scaled % denominator === 0n;
+        result.classList.toggle('fits', valid && !overflow && exact);
+        result.textContent = !valid ? '' : overflow ? 'Above maximum' : exact ? 'Fits exactly' : 'Needs more places';
+      }
+    }
+
+    const nextWhole = (max / rows.at(-1).step + 1n).toString();
+    document.querySelector('#whole').textContent = nextWhole;
+    function choose(value) {
+      input.value = value;
+      compare();
+    }
+    input.addEventListener('input', compare);
+    document.querySelector('#fine').addEventListener('click', event => choose(event.currentTarget.textContent));
+    document.querySelector('#whole').addEventListener('click', () => choose(nextWhole));
+    document.querySelector('#limit').addEventListener('click', () => choose(rows.at(-1).limit));
+    choose(nextWhole);
+    document.querySelector('#interactive').hidden = false;
+  </script>
+</body>
+</html>

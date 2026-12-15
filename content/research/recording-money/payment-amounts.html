@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Charge, payout or price? · Recording Money</title>
+<style>
+  :root {
+    --paper: #f6f8fc;
+    --ink: #132942;
+    --note: #475f78;
+    --blue: #144fb8;
+    --tint: #dde9ff;
+    --warn: #a33322;
+    --mono: "SFMono-Regular", Menlo, Consolas, monospace;
+    --line: color-mix(in srgb, var(--note) 28%, transparent);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121d2c;
+      --ink: #ecf2fb;
+      --note: #b2c2d6;
+      --blue: #9fc0ff;
+      --tint: #213659;
+      --warn: #ffab94;
+    }
+  }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif }
+  main { width: min(64rem, 92%); margin: 0 auto; padding: clamp(1rem, 4vh, 3rem) 0 2rem }
+  a { color: var(--blue); text-underline-offset: .2em }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px }
+  h1 { margin: 1.5rem 0 .4rem; font: 700 clamp(2rem, 5vw, 3.55rem)/1.1 "Avenir Next", Avenir, system-ui, sans-serif; letter-spacing: -.045em }
+  p { margin: 0; max-width: 76ch }
+  header p { font-size: 1.08rem; color: var(--note) }
+  .entry { margin: 1.6rem 0 0; background: var(--tint); padding: 1.2rem clamp(1rem, 3vw, 2rem); display: grid; grid-template-columns: minmax(12rem, 1fr) auto; gap: .8rem 2.4rem; align-items: center }
+  label, .samples span { display: block; font-size: .88rem; font-weight: 600 }
+  input { font: 600 clamp(1.65rem, 4vw, 2.6rem)/1.4 var(--mono); color: var(--blue); background: transparent; border: 0; padding: .1em 0 .25em; width: 100%; border-bottom: 2px solid currentColor; border-radius: 0 }
+  input[aria-invalid="true"] { color: var(--warn) }
+  .samples { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem }
+  .samples span { width: 100% }
+  button { font: 1rem var(--mono); min-height: 2.75rem; min-width: 3rem; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: .35rem; background: var(--paper); color: var(--blue); cursor: pointer }
+  button:hover, button[aria-pressed="true"] { background: var(--blue); color: var(--paper) }
+  #summary { grid-column: 1 / -1; font-size: .92rem }
+  #summary.error { color: var(--warn); font-weight: 600 }
+  table { width: 100%; border-collapse: collapse; text-align: left; margin: 1.35rem 0 1.1rem; font-variant-numeric: tabular-nums }
+  th, td { padding: .86rem .6rem; border-bottom: 1px solid var(--line); vertical-align: middle }
+  thead th { color: var(--note); font-size: .81rem; font-weight: 600; padding-top: .2rem; padding-bottom: .5rem }
+  tbody th { font-size: 1.03rem; font-weight: 650 }
+  small { display: block; color: var(--note); font: .82rem/1.55 var(--mono) }
+  .factor, .amount { font: 1rem var(--mono) }
+  .amount { text-align: right; color: var(--blue); font-weight: 600; overflow-wrap: anywhere; max-width: 18rem }
+  .amount mark { color: var(--warn); padding: .13em 0; background: color-mix(in srgb, var(--warn) 9%, transparent); border-bottom: .13em solid currentColor }
+  .check { font-size: .91rem; font-weight: 600; color: var(--blue); text-align: right }
+  .check.miss { color: var(--warn) }
+  .numeric { text-align: right }
+  footer { color: var(--note); font-size: .9rem }
+  footer p + p { margin-top: .6rem }
+  @media (max-width: 48rem) {
+    .entry { grid-template-columns: minmax(0, 1fr) }
+    .samples span { width: auto; margin-right: .25rem }
+    table, tbody { display: block }
+    thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%) }
+    tbody tr { display: grid; grid-template-columns: auto 1fr minmax(5rem, 43%); gap: .35rem .5rem; border-top: 1px solid var(--line); padding: .85rem 0 }
+    th, td { border: 0; padding: 0 }
+    tbody th { grid-column: 1 / 3; grid-row: 1 }
+    .factor, .form { grid-row: 2; font-size: .82rem; color: var(--note) }
+    .factor { align-self: baseline; line-height: 1.5 }
+    .amount { grid-column: 3; grid-row: 1; align-self: center }
+    .check { grid-column: 3; grid-row: 2; font-size: .84rem }
+    footer { border-top: 1px solid var(--line); padding-top: 1rem }
+    table { margin: .95rem 0 0 }
+    table.reference tr { grid-template-columns: auto 1fr }
+  }
+</style>
+</head>
+<body>
+<main>
+  <a href="./">← Recording Money</a>
+  <header>
+    <h1>Charge, payout or price?</h1>
+    <p>Stripe encodes HUF charges and manual payouts in hundredths. For a manual payout the integer must also be divisible by 100. Compare the rules below using the same number in each currency.</p>
+  </header>
+  <div class="entry" id="controls" hidden>
+    <div>
+      <label for="amount">Amount in major units</label>
+      <input id="amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="10.99" aria-describedby="summary">
+    </div>
+    <div class="samples">
+      <span>Try an amount</span>
+      <button type="button">5</button>
+      <button type="button">10.99</button>
+      <button type="button">0.001</button>
+    </div>
+    <p role="status" id="summary"></p>
+  </div>
+  <table class="reference" aria-label="Stripe amount formats by operation and currency">
+    <thead>
+      <tr><th scope="col">Operation and currency</th><th scope="col">Scale</th><th scope="col">Required form after scaling</th><th scope="col" class="numeric" hidden>Scaled value</th><th scope="col" class="numeric" hidden>Precision check</th></tr>
+    </thead>
+    <tbody>
+      <tr data-shift="2" data-places="0"><th scope="row">Charge<small>HUF · TWD</small></th><td class="factor">×100</td><td class="form">Integer</td></tr>
+      <tr data-shift="2" data-places="-2"><th scope="row">Manual payout<small>HUF · TWD</small></th><td class="factor">×100</td><td class="form">Multiple of 100</td></tr>
+      <tr data-shift="2" data-places="-2"><th scope="row">Charge<small>ISK · UGX</small></th><td class="factor">×100</td><td class="form">Multiple of 100</td></tr>
+      <tr data-shift="0" data-places="0"><th scope="row">Charge<small>JPY</small></th><td class="factor">×1</td><td class="form">Integer</td></tr>
+      <tr data-shift="2" data-places="0"><th scope="row">Charge<small>USD</small></th><td class="factor">×100</td><td class="form">Integer</td></tr>
+      <tr data-shift="2" data-places="12"><th scope="row">Unit price<small>USD</small></th><td class="factor">×100</td><td class="form">String, up to 12 places in cents</td></tr>
+    </tbody>
+  </table>
+  <footer>
+    <p>Each row tests the unit and allowed increment only. No currency conversion, rounding, transaction limits or API calls are involved. Quotation marks indicate a string.</p>
+    <p>Rules from Stripe’s Charge, currencies and Price documentation, recorded 2026-12-14. See chapter 04 for sources and open questions.</p>
+  </footer>
+</main>
+<script>
+  const input = document.querySelector('#amount');
+  const summary = document.querySelector('#summary');
+  const samples = document.querySelectorAll('button');
+  const rows = [...document.querySelectorAll('tbody tr')].map(row => {
+    const amount = row.insertCell();
+    const check = row.insertCell();
+    amount.className = 'amount';
+    check.className = 'check';
+    return { shift: Number(row.dataset.shift), places: Number(row.dataset.places), amount, check };
+  });
+
+  // Shift the decimal point in the original digits. Never convert the amount to a float.
+  function encode(value, shift, places) {
+    const [units, fraction = ''] = value.split('.');
+    const whole = (units + fraction.padEnd(shift, '0').slice(0, shift)).replace(/^0+/, '') || '0';
+    const tail = fraction.slice(shift).replace(/0+$/, '');
+    const scaled = whole + (tail ? '.' + tail : '');
+    // Negative places require zero digits to the left of the point.
+    let boundary = scaled.length;
+    if (places < 0 && !whole.padStart(-places, '0').endsWith('0'.repeat(-places))) {
+      boundary = Math.max(0, whole.length + places);
+    } else if (tail.length > Math.max(0, places)) {
+      boundary = whole.length + (places > 0 ? 1 + places : 0);
+    }
+    return { scaled, boundary };
+  }
+
+  function render() {
+    const value = input.value.trim();
+    const valid = /^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(value);
+    input.setAttribute('aria-invalid', String(!valid));
+    for (const button of samples) button.setAttribute('aria-pressed', String(button.textContent === value));
+    let fits = 0;
+    for (const { shift, places, amount, check } of rows) {
+      check.classList.remove('miss');
+      if (!valid) {
+        amount.textContent = '—';
+        check.textContent = '—';
+        continue;
+      }
+      const { scaled, boundary } = encode(value, shift, places);
+      const quote = places > 0 ? '"' : '';
+      amount.textContent = quote + scaled.slice(0, boundary);
+      if (boundary === scaled.length) {
+        fits++;
+        check.textContent = 'Fits';
+      } else {
+        const mark = document.createElement('mark');
+        mark.textContent = scaled.slice(boundary);
+        amount.append(mark);
+        check.classList.add('miss');
+        check.textContent = places < 0 ? 'Needs whole units' : places > 0 ? 'Over 12 places' : 'Needs an integer';
+      }
+      amount.append(quote);
+    }
+    summary.classList.toggle('error', !valid);
+    summary.textContent = !valid ? 'Enter a non-negative number using a decimal point for fractions and no currency symbol.' :
+      fits === rows.length ? 'The amount fits all ' + rows.length + ' formats.' :
+      fits + ' of ' + rows.length + ' formats fit. Underlining marks where the amount breaks the rule.';
+  }
+
+  for (const button of samples) button.addEventListener('click', () => {
+    input.value = button.textContent;
+    render();
+  });
+  input.addEventListener('input', render);
+  render();
+  document.querySelector('table').classList.remove('reference');
+  for (const header of document.querySelectorAll('thead th')) header.hidden = false;
+  document.querySelector('#controls').hidden = false;
+</script>
+</body>
+</html>

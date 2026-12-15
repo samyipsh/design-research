@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money Representations, Compared by Running Them</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #5b636e; --card: #ffffff; --line: #d9d6cf;
+    --focus: #1a5fb4; --code-bg: #f0eeea;
+    --ok: #1d7a54; --warn: #7a5b00; --bad: #a3263a;
+    --r-int: #1d7a54; --r-scaled: #1a5fb4; --r-dec: #6b4fa3; --r-rat: #b5530f; --r-float: #a3263a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --fg: #e8e6e3; --muted: #a3a9b1; --card: #1f2227; --line: #3a3f46;
+      --focus: #8ab4f8; --code-bg: #262a30;
+      --ok: #6fd3a5; --warn: #e2c35a; --bad: #f08a9b;
+      --r-int: #6fd3a5; --r-scaled: #8ab4f8; --r-dec: #b49ae8; --r-rat: #f0a060; --r-float: #f08a9b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 18px 64px; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 34px 0 10px; }
+  h3 { font-size: 1rem; margin: 20px 0 8px; }
+  a { color: var(--focus); }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .9em; }
+  code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
+  .controls { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: .85rem; color: var(--muted); }
+  .field input, .field select { font: inherit; padding: 7px 10px; border: 1.5px solid var(--line);
+    border-radius: 7px; background: var(--bg); color: var(--fg); min-width: 11rem; }
+  .field input.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .presets { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 0; }
+  .presets button { font: inherit; font-size: .85rem; padding: 5px 11px; border-radius: 999px;
+    border: 1.5px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  .presets button:hover { border-color: var(--focus); }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: .93rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { font-size: .82rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); font-weight: 600; }
+  tbody tr td:first-child { border-left: 5px solid var(--rep, var(--line)); font-weight: 600; }
+  .wrap { overflow-x: auto; }
+  .tag { display: inline-block; font-size: .78rem; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    border: 1.5px solid currentColor; white-space: nowrap; }
+  .tag.ok { color: var(--ok); } .tag.warn { color: var(--warn); } .tag.bad { color: var(--bad); }
+  .tag::before { font-weight: 700; margin-right: .35em; }
+  .tag.ok::before { content: "\2713"; } .tag.warn::before { content: "\26A0"; } .tag.bad::before { content: "\2717"; }
+  .exact { color: var(--ok); } .inexact { color: var(--bad); }
+  .note { background: var(--code-bg); border-left: 4px solid var(--focus); padding: 10px 14px; border-radius: 0 7px 7px 0; margin: 14px 0; }
+  .err { color: var(--bad); font-weight: 600; }
+  .small { font-size: .88rem; color: var(--muted); }
+  .break { word-break: break-all; }
+  .nojs { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .js .nojs { display: none; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); font-size: .9rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js'); document.body.classList.add('js');</script>
+<main>
+  <p class="sub"><a href="./">&larr; Recording money in software</a></p>
+  <h1>Money representations, compared by running them</h1>
+  <p class="sub">Type an amount. Every number below is computed in your browser from that input, with
+  <code>BigInt</code> for the exact arithmetic and a real IEEE&nbsp;754 double for the float row. Nothing here is a
+  quoted result.</p>
+
+  <p class="nojs"><strong>This page needs JavaScript.</strong> It has nothing to show otherwise, because every
+  figure is calculated rather than written down.</p>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="field">
+        <label for="amt">Amount, as written</label>
+        <input id="amt" class="mono" type="text" value="0.001" inputmode="decimal" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="cur">Currency (minor-unit digits)</label>
+        <select id="cur">
+          <option value="2" selected>SGD / USD / EUR &mdash; 2</option>
+          <option value="0">JPY / KRW &mdash; 0</option>
+          <option value="3">KWD / BHD / JOD / TND &mdash; 3</option>
+          <option value="8">BTC &mdash; 8</option>
+          <option value="18">ETH (wei) &mdash; 18</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="scale">Fixed scale, for the scaled-integer row</label>
+        <input id="scale" type="number" value="8" min="0" max="30" step="1">
+      </div>
+    </div>
+    <div class="presets" id="presets">
+      <button type="button" data-amt="1234.56" data-cur="2">A normal price</button>
+      <button type="button" data-amt="0.001" data-cur="2">A tenth of a cent</button>
+      <button type="button" data-amt="0.00001" data-cur="2">0.001% as a fraction</button>
+      <button type="button" data-amt="2750" data-cur="0">&yen;2,750 (no minor unit)</button>
+      <button type="button" data-amt="0.125" data-cur="3">A 3-digit currency</button>
+      <button type="button" data-amt="92233720368.54775808" data-cur="2">Just past int64 at 1e8</button>
+      <button type="button" data-amt="0.1" data-cur="2">The classic 0.1</button>
+    </div>
+  </div>
+
+  <h2>1. Can the representation hold the number you wrote?</h2>
+  <p class="small">&ldquo;Exact&rdquo; means the stored value equals what you typed, with nothing dropped and nothing
+  invented. Where a value cannot be held exactly, the residual is the part that was lost.</p>
+  <div class="wrap"><table id="holds">
+    <thead><tr><th>Representation</th><th>What is stored</th><th>Reads back as</th><th>Exact?</th><th>Residual</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p id="holdsnote" class="note"></p>
+
+  <h2>2. Does a column of figures add up?</h2>
+  <p class="small">The test is <code>0.10 + 0.20 + 0.30 &minus; 0.60</code>, which must be exactly zero. This is the
+  invariant a double-entry system depends on, so a representation that fails it cannot be checked inside the
+  database.</p>
+  <div class="wrap"><table id="sums">
+    <thead><tr><th>Representation</th><th>Sum</th><th>Equals zero?</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+
+  <h2>3. What happens when you divide?</h2>
+  <p class="small">Splitting a bill three ways. Every representation fails this one &mdash; a third of a cent does not
+  exist &mdash; so the real question is <em>whether the failure is visible</em>. An exact representation forces you to
+  decide where the remainder goes; an inexact one quietly keeps a fiction.</p>
+  <div class="wrap"><table id="divs">
+    <thead><tr><th>Representation</th><th>Amount &divide; 3</th><th>&times; 3 again</th><th>Round-trips?</th><th>Remainder</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p class="note"><strong>The useful part is the remainder column.</strong> Integer minor units cannot express a third
+  of a cent, so the shortfall shows up as a whole number of minor units you have to allocate somewhere. That is a
+  feature: the system makes you name the account the odd cent lands in. Arbitrary-precision decimal returns
+  <span class="mono">0.333&hellip;</span> to its configured precision and loses the rest silently; only a rational
+  representation keeps a third as a third.</p>
+
+  <h2>4. How much headroom does an integer have?</h2>
+  <p class="small">A signed 64-bit integer &mdash; what SQLite, Postgres <code>bigint</code> and a JS
+  <code>BigInt</code>-backed column all land on &mdash; holds up to 9,223,372,036,854,775,807. Dividing by the scale
+  gives the largest whole currency unit you can store.</p>
+  <div class="wrap"><table id="range">
+    <thead><tr><th>Scale</th><th>Smallest step</th><th>Largest whole unit in int64</th><th>Comfortable for</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+
+  <h2>5. What a double really stores</h2>
+  <p class="small">A binary float does not hold the decimal you typed; it holds the nearest representable binary
+  fraction. Expanded in full, that is this:</p>
+  <div class="panel">
+    <p class="small" style="margin:0 0 6px">You typed <code id="typed"></code>. The <code>double</code> nearest to it
+    has the exact value:</p>
+    <p class="mono break" id="floatexact" style="margin:0"></p>
+    <p class="small" id="floatdelta" style="margin:8px 0 0"></p>
+  </div>
+  <p class="note">This is why <code>REAL</code> and <code>FLOAT</code> columns are the one option with no defenders for
+  monetary amounts. The error is tiny, it is deterministic, and it compounds under summation in a way that makes a
+  balance check fail for reasons that have nothing to do with the books.</p>
+
+  <footer>
+    <p>Part of <a href="./">Recording money in software</a>. Everything on this page is computed at load time from the
+    input above; the page makes no network requests and stores nothing.</p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var INT64_MAX = 9223372036854775807n;
+
+  // ---- exact decimal, held as { n: BigInt, s: Number } meaning n / 10^s ----
+  function parseDec(text) {
+    var t = String(text).trim().replace(/[_,\s]/g, '');
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(t)) return null;
+    var neg = t[0] === '-';
+    if (t[0] === '+' || t[0] === '-') t = t.slice(1);
+    var parts = t.split('.');
+    var ip = parts[0] || '0';
+    var fp = parts[1] || '';
+    var n = BigInt(ip + fp);
+    if (neg) n = -n;
+    return { n: n, s: fp.length };
+  }
+  function rescale(d, s) {           // exact when s >= d.s
+    if (s === d.s) return { n: d.n, s: s };
+    if (s > d.s) return { n: d.n * 10n ** BigInt(s - d.s), s: s };
+    var div = 10n ** BigInt(d.s - s);
+    var q = d.n / div, r = d.n % div;
+    return { n: q, s: s, rem: r, remScale: d.s };
+  }
+  function decStr(d) {
+    var neg = d.n < 0n, a = (neg ? -d.n : d.n).toString();
+    if (d.s === 0) return (neg ? '-' : '') + a;
+    while (a.length <= d.s) a = '0' + a;
+    return (neg ? '-' : '') + a.slice(0, a.length - d.s) + '.' + a.slice(a.length - d.s);
+  }
+  function normalize(d) {            // strip trailing zeros for display
+    var n = d.n, s = d.s;
+    while (s > 0 && n % 10n === 0n) { n /= 10n; s--; }
+    return { n: n, s: s };
+  }
+  function isZero(d) { return d.n === 0n; }
+  function group(str) {
+    var neg = str[0] === '-'; if (neg) str = str.slice(1);
+    var p = str.split('.'), i = p[0];
+    i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + i + (p[1] ? '.' + p[1] : '');
+  }
+
+  // ---- exact value of the nearest IEEE 754 double, as a decimal string ----
+  function doubleExact(x) {
+    if (!isFinite(x)) return String(x);
+    if (x === 0) return (1 / x === -Infinity) ? '-0' : '0';
+    var buf = new DataView(new ArrayBuffer(8));
+    buf.setFloat64(0, x);
+    var hi = BigInt(buf.getUint32(0)), lo = BigInt(buf.getUint32(4));
+    var bits = (hi << 32n) | lo;
+    var sign = (bits >> 63n) & 1n;
+    var exp = Number((bits >> 52n) & 0x7ffn);
+    var man = bits & 0xfffffffffffffn;
+    var num, e2;
+    if (exp === 0) { num = man; e2 = -1074; }                  // subnormal
+    else { num = man | (1n << 52n); e2 = exp - 1075; }
+    // value = num * 2^e2, exactly
+    var n, s;
+    if (e2 >= 0) { n = num << BigInt(e2); s = 0; }
+    else { n = num * 5n ** BigInt(-e2); s = -e2; }             // /2^k == *5^k / 10^k
+    var d = normalize({ n: sign ? -n : n, s: s });
+    return decStr(d);
+  }
+
+  // Correctly-rounded decimal division, half-even, to `prec` significant digits.
+  function divDecimal(d, by, prec) {
+    if (d.n === 0n) return { n: 0n, s: 0 };
+    var neg = (d.n < 0n) !== (by < 0n);
+    var n = d.n < 0n ? -d.n : d.n, b = by < 0n ? -by : by;
+    // choose a scale that leaves exactly `prec` significant digits in the quotient
+    var digitsN = n.toString().length, digitsB = b.toString().length;
+    var extra = prec - (digitsN - digitsB) + 1;
+    if (extra < 0) extra = 0;
+    var num = n * 10n ** BigInt(extra);
+    var q = num / b, r = num % b;
+    // half-even on the discarded part
+    var twice = r * 2n;
+    if (twice > b || (twice === b && (q % 2n) === 1n)) q += 1n;
+    var out = { n: neg ? -q : q, s: d.s + extra };
+    // trim to exactly `prec` significant digits if rounding carried an extra one
+    var mag = (out.n < 0n ? -out.n : out.n).toString().length;
+    if (mag > prec) {
+      var drop = mag - prec, div = 10n ** BigInt(drop);
+      var q2 = out.n / div, r2 = out.n % div;
+      var t2 = (r2 < 0n ? -r2 : r2) * 2n;
+      if (t2 > div || (t2 === div && (q2 % 2n !== 0n))) q2 += (out.n < 0n ? -1n : 1n);
+      out = { n: q2, s: out.s - drop };
+    }
+    return out;
+  }
+
+  // Half-even rounding to `prec` significant digits — what a decimal context
+  // applies to the result of EVERY operation, not just division.
+  function roundSig(d, prec) {
+    if (d.n === 0n) return d;
+    var mag = (d.n < 0n ? -d.n : d.n).toString().length;
+    if (mag <= prec) return d;
+    var drop = mag - prec, div = 10n ** BigInt(drop);
+    var neg = d.n < 0n, a = neg ? -d.n : d.n;
+    var q = a / div, r = a % div, twice = r * 2n;
+    if (twice > div || (twice === div && (q % 2n) === 1n)) q += 1n;
+    return { n: neg ? -q : q, s: d.s - drop };
+  }
+
+  // ---- rational, for the division row ----
+  function gcd(a, b) { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { var t = a % b; a = b; b = t; } return a; }
+  function ratFromDec(d) { return ratNorm(d.n, 10n ** BigInt(d.s)); }
+  function ratNorm(n, dd) { if (dd < 0n) { n = -n; dd = -dd; } var g = gcd(n, dd) || 1n; return { n: n / g, d: dd / g }; }
+  function ratStr(r) { return r.d === 1n ? r.n.toString() : r.n + '/' + r.d; }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var amtEl = $('amt'), curEl = $('cur'), scaleEl = $('scale');
+
+  function tag(ok, okText, badText, warn) {
+    var cls = ok ? 'ok' : (warn ? 'warn' : 'bad');
+    return '<span class="tag ' + cls + '">' + (ok ? okText : badText) + '</span>';
+  }
+  function cell(v) { return '<span class="mono break">' + v + '</span>'; }
+
+  function render() {
+    var raw = amtEl.value;
+    var d = parseDec(raw);
+    var minor = parseInt(curEl.value, 10);
+    var scale = Math.max(0, Math.min(30, parseInt(scaleEl.value, 10) || 0));
+
+    var holds = $('holds').querySelector('tbody');
+    if (!d) {
+      holds.innerHTML = '<tr><td colspan="5" class="err">Not a decimal number. Try something like 1234.56</td></tr>';
+      $('holdsnote').textContent = '';
+      ['sums', 'divs', 'range'].forEach(function (id) { $(id).querySelector('tbody').innerHTML = ''; });
+      $('typed').textContent = raw;
+      $('floatexact').textContent = '';
+      $('floatdelta').textContent = '';
+      return;
+    }
+
+    var written = decStr(d);
+    var dn = normalize(d);
+
+    // ---------- 1. holding ----------
+    var rows = [];
+
+    var m = rescale(d, minor);
+    var mExact = (d.s <= minor);
+    var mResid = mExact ? '&mdash;' : decStr(normalize({ n: d.n - m.n * 10n ** BigInt(d.s - minor), s: d.s }));
+    rows.push({
+      colour: '--r-int',
+      name: 'Integer, minor units',
+      stored: cell(group(m.n.toString()) + ' <span class="small">(&times;10<sup>&minus;' + minor + '</sup>)</span>'),
+      reads: cell(decStr({ n: m.n, s: minor })),
+      ok: mExact, okT: 'exact', badT: 'truncated',
+      resid: mResid
+    });
+
+    var sc = rescale(d, scale);
+    var scExact = (d.s <= scale);
+    var scFits = (sc.n <= INT64_MAX && sc.n >= -INT64_MAX - 1n);
+    var scResid = scExact ? '&mdash;' : decStr(normalize({ n: d.n - sc.n * 10n ** BigInt(d.s - scale), s: d.s }));
+    rows.push({
+      colour: '--r-scaled',
+      name: 'Integer, fixed scale 1e&minus;' + scale,
+      stored: cell(group(sc.n.toString())) + (scFits ? '' : ' <span class="tag bad">overflows int64</span>'),
+      reads: cell(decStr({ n: sc.n, s: scale })),
+      ok: scExact && scFits, okT: 'exact', badT: scFits ? 'truncated' : 'out of range',
+      resid: scResid
+    });
+
+    rows.push({
+      colour: '--r-dec',
+      name: 'Arbitrary-precision decimal',
+      stored: (function () {
+        var sig = (dn.n < 0n ? -dn.n : dn.n).toString().length;
+        return cell(decStr(dn) + ' <span class="small">(' + sig + ' significant digit' + (sig === 1 ? '' : 's') + ', scale ' + dn.s + ')</span>');
+      })(),
+      reads: cell(decStr(dn)),
+      ok: true, okT: 'exact', badT: '',
+      resid: '&mdash;'
+    });
+
+    var r = ratFromDec(dn);
+    rows.push({
+      colour: '--r-rat',
+      name: 'Rational (numerator / denominator)',
+      stored: cell(ratStr(r)),
+      reads: cell(decStr(dn)),
+      ok: true, okT: 'exact', badT: '',
+      resid: '&mdash;'
+    });
+
+    var f = Number(written);
+    var fExactStr = doubleExact(f);
+    var fIsExact = (fExactStr === decStr(dn));
+    rows.push({
+      colour: '--r-float',
+      name: 'Binary float (IEEE 754 double)',
+      stored: cell(fExactStr.length > 28 ? fExactStr.slice(0, 28) + '&hellip;' : fExactStr),
+      reads: cell(String(f)),
+      ok: fIsExact, okT: 'exact', badT: 'approximated',
+      resid: fIsExact ? '&mdash;' : '<span class="small">see section 5</span>'
+    });
+
+    holds.innerHTML = rows.map(function (x) {
+      return '<tr style="--rep: var(' + x.colour + ')"><td>' + x.name + '</td><td>' + x.stored + '</td><td>' +
+        x.reads + '</td><td>' + tag(x.ok, x.okT, x.badT, x.badT === 'truncated') + '</td><td>' + x.resid + '</td></tr>';
+    }).join('');
+
+    var notes = [];
+    if (!mExact) {
+      notes.push('<strong>The minor-unit row cannot hold ' + written + '.</strong> A currency with ' + minor +
+        ' minor-unit digit' + (minor === 1 ? '' : 's') + ' has no way to express a value finer than ' +
+        decStr({ n: 1n, s: minor }) + '. This is the case people mean when they say integer minor units are "not enough" — ' +
+        'and the usual fix is not a different numeric type but a second, separately scaled column for the quantity that needs it.');
+    } else {
+      notes.push('<strong>Every exact representation holds ' + written + ' without loss.</strong> At this precision the ' +
+        'choice between them is not about correctness, it is about range, aggregation and what the database can check.');
+    }
+    if (!scFits) {
+      notes.push('At scale 1e&minus;' + scale + ', this amount needs more than a signed 64-bit integer. Either reduce the scale or accept a wider type.');
+    }
+    $('holdsnote').innerHTML = notes.join(' ');
+
+    // ---------- 2. summation ----------
+    var terms = ['0.10', '0.20', '0.30', '-0.60'];
+    var sums = [];
+
+    var accMinor = 0n, sMinor = Math.max(minor, 2);
+    terms.forEach(function (t) { accMinor += rescale(parseDec(t), sMinor).n; });
+    sums.push({ colour: '--r-int', name: 'Integer, minor units', val: decStr({ n: accMinor, s: sMinor }), zero: accMinor === 0n });
+
+    var accScaled = 0n;
+    terms.forEach(function (t) { accScaled += rescale(parseDec(t), scale).n; });
+    sums.push({ colour: '--r-scaled', name: 'Integer, fixed scale 1e&minus;' + scale, val: decStr({ n: accScaled, s: scale }), zero: accScaled === 0n });
+
+    var accDec = { n: 0n, s: 0 };
+    terms.forEach(function (t) { var p = parseDec(t), s = Math.max(accDec.s, p.s);
+      accDec = { n: rescale(accDec, s).n + rescale(p, s).n, s: s }; });
+    sums.push({ colour: '--r-dec', name: 'Arbitrary-precision decimal', val: decStr(normalize(accDec)), zero: isZero(accDec) });
+
+    var accRat = { n: 0n, d: 1n };
+    terms.forEach(function (t) { var p = ratFromDec(parseDec(t));
+      accRat = ratNorm(accRat.n * p.d + p.n * accRat.d, accRat.d * p.d); });
+    sums.push({ colour: '--r-rat', name: 'Rational', val: ratStr(accRat), zero: accRat.n === 0n });
+
+    var accF = 0; terms.forEach(function (t) { accF += Number(t); });
+    sums.push({ colour: '--r-float', name: 'Binary float (IEEE 754 double)', val: (accF === 0 ? '0' : accF.toExponential()), zero: accF === 0 });
+
+    $('sums').querySelector('tbody').innerHTML = sums.map(function (x) {
+      return '<tr style="--rep: var(' + x.colour + ')"><td>' + x.name + '</td><td>' + cell(x.val) + '</td><td>' +
+        tag(x.zero, 'exactly zero', 'not zero') + '</td></tr>';
+    }).join('');
+
+    // ---------- 3. division ----------
+    var divs = [];
+
+    var third = m.n / 3n, remMinor = m.n - third * 3n;
+    divs.push({
+      colour: '--r-int', name: 'Integer, minor units' + (mExact ? '' : ' <span class="small">(of the already-truncated value)</span>'),
+      q: decStr({ n: third, s: minor }), back: decStr({ n: third * 3n, s: minor }),
+      ok: third * 3n === m.n, rem: (remMinor === 0n ? '&mdash;' : group(remMinor.toString()) + ' minor unit' + (remMinor === 1n || remMinor === -1n ? '' : 's') + ' to allocate')
+    });
+
+    var thirdS = sc.n / 3n, remS = sc.n - thirdS * 3n;
+    divs.push({
+      colour: '--r-scaled', name: 'Integer, fixed scale 1e&minus;' + scale + (scExact ? '' : ' <span class="small">(of the already-truncated value)</span>'),
+      q: decStr({ n: thirdS, s: scale }), back: decStr({ n: thirdS * 3n, s: scale }),
+      ok: thirdS * 3n === sc.n, rem: (remS === 0n ? '&mdash;' : group(remS.toString()) + ' unit' + (remS === 1n || remS === -1n ? '' : 's') + ' at 1e&minus;' + scale)
+    });
+
+    // Divide the way a real decimal context does: correctly rounded, half-even,
+    // to PREC *significant* digits. (Python's decimal and IEEE 754-2008 decimal both do this.)
+    var PREC = 28;
+    var qDecD = divDecimal(dn, 3n, PREC);
+    var backDec = roundSig({ n: qDecD.n * 3n, s: qDecD.s }, PREC);
+    var clip = function (s) { return s.length > 32 ? s.slice(0, 32) + '&hellip;' : s; };
+    var backSame = decStr(normalize(backDec)) === decStr(normalize(dn));
+    divs.push({
+      colour: '--r-dec', name: 'Arbitrary-precision decimal <span class="small">(28 significant digits, half-even)</span>',
+      q: clip(decStr(normalize(qDecD))),
+      back: clip(decStr(normalize(backDec))),
+      ok: backSame,
+      rem: backSame ? 'rounding happened to cancel' : 'lost below digit ' + PREC + ', silently'
+    });
+
+    var qRat = ratNorm(r.n, r.d * 3n);
+    var backRat = ratNorm(qRat.n * 3n, qRat.d);
+    divs.push({
+      colour: '--r-rat', name: 'Rational',
+      q: ratStr(qRat), back: ratStr(backRat),
+      ok: backRat.n === r.n && backRat.d === r.d, rem: 'none — a third stays a third'
+    });
+
+    var qF = f / 3, backF = qF * 3;
+    divs.push({
+      colour: '--r-float', name: 'Binary float (IEEE 754 double)',
+      q: String(qF), back: String(backF),
+      ok: backF === f, rem: 'unknown to the program'
+    });
+
+    $('divs').querySelector('tbody').innerHTML = divs.map(function (x) {
+      return '<tr style="--rep: var(' + x.colour + ')"><td>' + x.name + '</td><td>' + cell(x.q) + '</td><td>' +
+        cell(x.back) + '</td><td>' + tag(x.ok, 'yes', 'no') + '</td><td><span class="small">' + x.rem + '</span></td></tr>';
+    }).join('');
+
+    // ---------- 4. range ----------
+    var scales = [
+      { s: 0,  use: 'JPY, KRW — whole units only' },
+      { s: 2,  use: 'SGD, USD, EUR — ordinary money' },
+      { s: 3,  use: 'KWD, BHD; also ISO 20022’s amount limit' },
+      { s: 4,  use: 'one basis point' },
+      { s: 6,  use: 'unit prices below a cent' },
+      { s: 8,  use: 'BTC; rates to 0.000001%' },
+      { s: 18, use: 'ETH wei — past int64 for any real balance' }
+    ];
+    $('range').querySelector('tbody').innerHTML = scales.map(function (x) {
+      var max = INT64_MAX / 10n ** BigInt(x.s);
+      var hot = (x.s === scale || x.s === minor);
+      return '<tr' + (hot ? ' style="--rep: var(--focus)"' : '') + '><td>1e&minus;' + x.s + '</td><td>' +
+        cell(decStr({ n: 1n, s: x.s })) + '</td><td>' + cell(group(max.toString())) + '</td><td><span class="small">' +
+        x.use + '</span></td></tr>';
+    }).join('');
+
+    // ---------- 5. the double, exactly ----------
+    $('typed').textContent = written;
+    $('floatexact').textContent = fExactStr;
+    if (fIsExact) {
+      $('floatdelta').innerHTML = '<span class="exact">That happens to be exact</span> — ' + written +
+        ' is a sum of powers of two, so the binary form lands on it precisely. Most decimal amounts are not.';
+    } else {
+      var ex = parseDec(fExactStr);
+      var s2 = Math.max(ex.s, dn.s);
+      var delta = normalize({ n: rescale(ex, s2).n - rescale(dn, s2).n, s: s2 });
+      $('floatdelta').innerHTML = '<span class="inexact">Not what you typed.</span> The stored value is off by ' +
+        '<span class="mono break">' + decStr(delta) + '</span>. One such error is invisible; a few thousand of them, ' +
+        'summed and then compared against a bank statement, are not.';
+    }
+  }
+
+  amtEl.addEventListener('input', render);
+  curEl.addEventListener('change', render);
+  scaleEl.addEventListener('input', render);
+  $('presets').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-amt]');
+    if (!b) return;
+    amtEl.value = b.getAttribute('data-amt');
+    if (b.hasAttribute('data-cur')) curEl.value = b.getAttribute('data-cur');
+    render();
+    amtEl.focus();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
