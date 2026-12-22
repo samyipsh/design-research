@@ -7,3 +7,6 @@ node_modules/
 *.log
 .env
 .env.*
+
+# Locally generated collection before atomic replacement
+content/design/private/.bundle.tmp

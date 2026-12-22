@@ -91,3 +91,25 @@ Add the domain under **Settings → Pages → Custom domain** and create the DNS
 ## Updating dependencies
 
 Change versions deliberately (`npm install mermaid@<version> --save-exact`), then run `npm run dev` and look at a page with diagrams before pushing.
+
+## Private research
+
+[Open the collection](https://samyipsh.github.io/design-research/design/private/). The public page downloads an encrypted bundle. Enter the collection password in a current browser over HTTPS or localhost. Switching documents preserves the other document’s position. Lock or reload to dismiss the reader. The app keeps no password or key in browser storage.
+
+### Update the collection locally
+
+Use the original standalone HTML files outside the checkout. Each file needs a distinct filename. Embed images and fonts, link between files with relative filenames and fragments, and remove links to unpublished files and local services. Only use trusted static documents. Scripts inside the reader are disabled.
+
+From the repository root, pass pairs of short tab labels and HTML paths. In zsh, the following reads the password without echoing it or putting it in the command history.
+
+```sh
+read -rs 'pass?Collection password: ' && printf '%s' "$pass" | node tools/lock.mjs \
+  'First' ../first.html 'Second' ../second.html
+unset pass
+node --test tools/lock.test.mjs
+npm run build && npm run check
+```
+
+The command replaces the entire collection. Check it locally with `npm run preview` and review the staged paths. For a content refresh the only file to publish is `content/design/private/bundle.bin`. Keep the source pages, passphrase and any recovery copy outside this repository. The Pages build needs no credentials to decrypt anything.
+
+Web Crypto derives an AES-256-GCM key with PBKDF2-SHA-256, 600,000 iterations and a new random salt per build. Both the reader and encrypted bytes are public. Use a long, unique password. Previous bundles remain in Git history and a published reader must be trusted with the password. Keep financial records, credentials and other sensitive material off this site.

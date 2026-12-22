@@ -1,0 +1,27 @@
+[hidden] { display:none !important }
+body, button, input { font: 1rem/1.45 var(--font-ui) }
+button, input { color:inherit; background:none; border:0; padding:0 }
+button { cursor:pointer; font-weight:600; min-height:44px; color:var(--accent) }
+#gate { margin:auto; max-width:31rem; min-height:80vh; padding:1rem; display:grid; align-content:center; gap:1.25rem }
+.home { display:inline-flex; align-items:center; gap:.7rem; width:fit-content; font-weight:600; text-decoration:none; color:var(--ink) }
+section { padding:clamp(1.25rem,6vw,2.5rem); border:1px solid var(--rule); background:var(--paper-raised); border-radius:15px }
+.lock { color:var(--accent) }
+h1 { font:500 clamp(1.8rem,7vw,2.3rem)/1.2 var(--font-body); letter-spacing:-.04em; margin:.5rem 0 1.8rem }
+label { display:block; font-size:.92rem; font-weight:600 }
+.entry { display:flex; margin:.45rem 0 1rem; border:1px solid var(--graphite); border-radius:8px; overflow:hidden }
+.entry:focus-within { outline:2px solid var(--focus); outline-offset:2px }
+input { width:100%; min-width:0; padding:.8rem; outline:none }
+#show { padding:0 .9rem; font-size:.9rem }
+button[type=submit] { width:100%; padding:.83rem; background:var(--accent); color:var(--on-accent); border-radius:8px }
+button:disabled { opacity:.65; cursor:wait }
+#status { margin:1rem 0 0; color:var(--graphite); font-size:.9rem }
+#status.error { color:var(--c-important) }
+#reader { padding:0; display:flex; flex-direction:column; height:100vh; height:100dvh; overflow:hidden }
+#reader header { display:flex; align-items:center; padding:4px clamp(8px,2vw,22px); gap:8px; background:var(--paper-raised); border-bottom:1px solid var(--rule) }
+nav { flex:1; display:flex; overflow-x:auto; gap:2px }
+nav a, #lock { font-size:.94rem; line-height:1.2; padding:0 clamp(.65rem,2vw,1rem); min-height:44px; display:flex; align-items:center; white-space:nowrap; color:var(--graphite); border-radius:8px; text-decoration:none; font-weight:600 }
+nav a[aria-current] { background:var(--accent-soft); color:var(--accent) }
+nav a:focus-visible { outline-offset:-3px }
+#lock { color:var(--accent); flex-shrink:0 }
+#pages { flex:1; min-height:0; position:relative }
+iframe { position:absolute; inset:0; display:block; width:100%; height:100%; border:0; background:white; color-scheme:light }
